@@ -74,12 +74,11 @@ export async function mountApp(root, vault, hooks = {}) {
     }
   };
   const fullBtn = hooks.browser
-    ? h("button", { class: "banner glass", type: "button", onclick: openInBrowser }, icon("expand"), hooks.browser.label)
+    ? h("button", { class: "icon-btn expand", type: "button", "aria-label": hooks.browser.label, title: hooks.browser.label, onclick: openInBrowser }, icon("expand"))
     : null;
 
   const header = h("header", { class: "top" },
-    fullBtn,
-    h("div", { class: "title-row" }, h("h1", { class: "title" }, "Пароли", countEl)),
+    h("div", { class: "title-row" }, h("h1", { class: "title" }, "Пароли", countEl), fullBtn),
     h("div", { class: "tabs glass" }, chipsEl),
     h("button", { class: "fab", type: "button", "aria-label": "Добавить пароль", onclick: () => openEntrySheet() }, icon("plus")),
   );

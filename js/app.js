@@ -104,7 +104,7 @@ async function startBrowserPage() {
   }
   if (!secret) {
     if (isDev) return mountApp(root, createVault(pickStorage()), hooks); // local design preview
-    return askTelegram("Откройте через Telegram", "В приложении нажмите «Открыть на весь экран в браузере»");
+    return askTelegram("Откройте через Telegram", "В приложении нажмите значок со стрелками справа вверху");
   }
   const remote = await openRemote(secret, api);
   await remote.pull();
