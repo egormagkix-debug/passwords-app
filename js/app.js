@@ -3,6 +3,8 @@ import { createVault } from "./vault.js";
 import { hasMasterPassword, removeMasterPassword } from "./lock.js";
 import { mountApp, h, icon } from "./ui.js";
 import { mountLock } from "./lock-ui.js";
+import { hasPin } from "./pin.js";
+import { mountPin } from "./pin-ui.js";
 import { createBrowserButton } from "./browser-button.js";
 import { createApi, createSyncedStorage, openRemote, receiveSecret, remoteStorage, SYNC_URL } from "./sync.js";
 import { startLight } from "./light.js";
@@ -33,6 +35,9 @@ startLight();
 const hooks = {
   haptic(type) {
     if (at("6.1")) tg.HapticFeedback.notificationOccurred(type);
+  },
+  tap() {
+    if (at("6.1")) tg.HapticFeedback.impactOccurred("light");
   },
   impact() {
     if (at("6.1")) tg.HapticFeedback.impactOccurred("medium");
@@ -65,9 +70,10 @@ function onReturn(refresh) {
   return run;
 }
 
-// Mini app. It opens straight to the list, with no password screen. Records saved
-// while a password was still in use are encrypted with it, so it is asked one
-// last time to turn them back into plain records; after that, never again.
+// Mini app. Every fresh start asks for the six-digit code. A minimised mini app
+// keeps this page alive, so coming back to it asks nothing; closing it ends the
+// page. Records from the time of the old long password are encrypted with it, so
+// that one is asked a last time to turn them back into plain records.
 async function startMiniApp() {
   const cloud = pickStorage();
   if (await hasMasterPassword(cloud)) {
@@ -79,6 +85,11 @@ async function startMiniApp() {
   }
   const storage = createSyncedStorage(cloud, api);
   await storage.init();
+  await mountPin(root, cloud, {
+    setup: !(await hasPin(cloud)),
+    onKey: hooks.tap,
+    onResult: (ok) => hooks.haptic(ok ? "success" : "error"),
+  });
   hooks.browser = createBrowserButton(tg, storage, location.origin + location.pathname);
   const app = await mountApp(root, createVault(storage), hooks);
   if (at("6.1")) tg.BackButton.onClick(() => app.closeSheet());
