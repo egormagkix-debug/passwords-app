@@ -157,14 +157,15 @@ button { cursor: pointer; }
   user-select: none;
 }
 @media (hover: hover) { .row { transition: border-color 0.25s ease; } .row:hover { border-color: rgba(255, 255, 255, 0.3); } }
-/* drag to reorder (long press) */
+/* drag to reorder: pull with the mouse, hold and pull with a finger (js/drag.js) */
+@media (hover: hover) { .row:not(:only-child) { cursor: grab; } }
+.carrying, .carrying * { cursor: grabbing !important; }
 .row.dragging {
   z-index: 5;
   background: #1c1c1c;
   box-shadow: 0 0 0 1px #fff, 0 0 22px rgba(255, 255, 255, 0.28), 0 14px 30px rgba(0, 0, 0, 0.7);
   transition: box-shadow 0.15s ease;
 }
-.list.reordering .row:not(.dragging) { transition: transform 0.18s ease; }
 /* password field with the eye button inside it */
 .pw-field { position: relative; display: block; }
 .pw-field .input { padding-right: 50px; font-family: var(--mono); }

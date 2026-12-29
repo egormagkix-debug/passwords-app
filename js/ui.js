@@ -170,7 +170,7 @@ export async function mountApp(root, vault, hooks = {}) {
     }
   }
 
-  // Long-press a card and drag it to change the order inside its section.
+  // Pull a card with the mouse, or hold and pull it with a finger, to change the order inside its section.
   function sortable(list) {
     enableDragReorder(list, {
       onStart: () => hooks.impact?.(),
