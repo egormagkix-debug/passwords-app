@@ -142,6 +142,15 @@ export async function mountApp(root, vault, hooks = {}) {
       h("button", { class: "chip add", type: "button", "aria-label": "Разделы", title: "Разделы", onclick: openCategoriesSheet }, icon("plus")),
     );
     chipsEl.scrollLeft = scrolled;
+    // On a phone the bar scrolls: bring the chosen section fully into view.
+    const active = chipsEl.querySelector('[aria-pressed="true"]');
+    if (active && active.offsetWidth) {
+      const bar = chipsEl.getBoundingClientRect();
+      const box = active.getBoundingClientRect();
+      const edge = 32; // leaves a bit of the neighbour visible
+      if (box.right > bar.right - 4) chipsEl.scrollLeft += box.right - bar.right + edge;
+      else if (box.left < bar.left + 4) chipsEl.scrollLeft -= bar.left - box.left + edge;
+    }
   }
 
   // Long-press a card and drag it to change the order inside its section.

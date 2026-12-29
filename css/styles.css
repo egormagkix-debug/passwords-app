@@ -72,7 +72,7 @@ button { cursor: pointer; }
 .glass.lit::before, .glass.lit::after { opacity: 1; }
 
 /* The header is as wide as in Client Parser; the cards stay in their own centred column */
-.app { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.app { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
 .app > section:not(.lock) { max-width: 560px; margin: 0 auto; padding: 0 16px; }
 .boot { color: var(--muted); padding-top: 40vh; text-align: center; }
 
@@ -83,23 +83,25 @@ button { cursor: pointer; }
   z-index: 5;
   --side: max(16px, calc((100% - 720px) / 2 + 16px));
   padding: calc(14px + env(safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)) var(--side) 12px;
+  /* the sections bar scrolls inside its column, the add button stands right of it */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 8px;
 }
-/* on ::before: a filter on .top itself would tie the fixed add button to the header */
 .top.scrolled::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(5, 5, 6, 0.85); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 /* «Открыть на весь экран», only in the mini app on a computer */
 .banner { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; margin: 0 0 14px; padding: 10px 14px; border: var(--frame); border-radius: var(--radius); box-shadow: var(--frame-glow); font-size: 15px; font-weight: 600; text-align: left; }
+.top .banner, .title-row { grid-column: 1 / -1; }
 .title-row { margin-bottom: 14px; }
 .title { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -0.025em; }
 .count { color: var(--muted); font-size: 15px; font-weight: 400; letter-spacing: -0.02em; }
 
 /* Sections: one glass bar with segments, same as in Client Parser */
 .tabs { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 12px 32px -12px rgba(0, 0, 0, 0.7); }
-.chips { display: flex; gap: 4px; padding: 4px; overflow-x: auto; scrollbar-width: none; border-radius: inherit; }
+.chips { display: flex; gap: 2px; padding: 4px; overflow-x: auto; scrollbar-width: none; border-radius: inherit; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
   flex: 1 0 auto;
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 40px; padding: 0 10px;
+  min-height: 40px; padding: 0 8px; /* tight, so the next section peeks out at the edge on a phone */
   border: 0; border-radius: 10px; background: none;
   color: var(--muted); font-size: 13.5px; font-weight: 600; line-height: 1; white-space: nowrap;
   transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
@@ -115,18 +117,18 @@ button { cursor: pointer; }
   .top {
     --side: max(40px, calc((100% - 1320px) / 2 + 40px));
     padding-top: calc(28px + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
-    display: grid; grid-template-columns: 1fr minmax(0, max-content) auto; align-items: end; column-gap: 12px;
+    grid-template-columns: 1fr minmax(0, max-content) auto; column-gap: 12px;
   }
-  .top .banner { grid-column: 1 / -1; }
-  .title-row { margin-bottom: 0; }
+  .title-row { grid-column: auto; margin-bottom: 0; }
   .title { font-size: 34px; }
-  .chip { min-width: 129px; }
+  .chips { gap: 4px; }
+  .chip { min-width: 129px; padding: 0 10px; }
   .chip.add { min-width: 40px; }
 }
 
 /* List */
 .group-label { color: var(--muted); font-size: 14px; margin: 18px 4px 8px; }
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 /* every entry is its own framed card */
 .row {
   border-radius: var(--radius);
@@ -235,26 +237,17 @@ button { cursor: pointer; }
 
 .empty .link { display: inline-flex; align-items: center; min-height: 48px; margin-top: 20px; padding: 0 24px; text-decoration: none; }
 
-/* Floating add button */
+/* Add button: right of the sections, level with them */
 .fab {
-  position: fixed;
-  right: max(16px, calc(50vw - 264px));
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  width: 56px;
-  height: 56px;
-  border-radius: 18px;
+  width: 50px;
+  height: 50px;
+  border-radius: 16px;
   border: 0;
   background: var(--accent);
   color: var(--accent-ink);
   display: grid;
   place-items: center;
   box-shadow: var(--glow);
-  z-index: 6;
-}
-
-/* on a computer the add button stands right of the sections, level with them */
-@media (min-width: 1024px) {
-  .fab { position: static; width: 50px; height: 50px; border-radius: 16px; }
 }
 
 /* Bottom sheet */
