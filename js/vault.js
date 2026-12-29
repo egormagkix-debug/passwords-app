@@ -86,10 +86,8 @@ export function createVault(storage, { encode = JSON.stringify, decode = JSON.pa
     // Saves a new manual order for the entries of one section (ids from top to bottom).
     async reorder(ids) {
       const byId = new Map((await vault.listEntries()).map((e) => [e.id, e]));
-      for (const [pos, id] of ids.entries()) {
-        const e = byId.get(id);
-        if (e && e.order !== pos) await writeEntry({ ...e, order: pos });
-      }
+      const moved = ids.map((id, order) => ({ ...byId.get(id), order })).filter((e) => e.id && byId.get(e.id).order !== e.order);
+      await Promise.all(moved.map(writeEntry));
     },
 
     async deleteEntry(id) {
@@ -115,9 +113,7 @@ export function createVault(storage, { encode = JSON.stringify, decode = JSON.pa
     async deleteCategory(id) {
       if (DEFAULT_CATEGORIES.some((c) => c.id === id)) throw new Error("Этот раздел нельзя удалить");
       const entries = await vault.listEntries();
-      for (const e of entries) {
-        if (e.category === id) await writeEntry({ ...e, category: FALLBACK_CATEGORY });
-      }
+      await Promise.all(entries.filter((e) => e.category === id).map((e) => writeEntry({ ...e, category: FALLBACK_CATEGORY })));
       const custom = await readCustomCategories();
       await storage.set(CATEGORIES_KEY, JSON.stringify(custom.filter((c) => c.id !== id)));
     },

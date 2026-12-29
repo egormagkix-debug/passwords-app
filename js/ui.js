@@ -65,12 +65,17 @@ export async function mountApp(root, vault, hooks = {}) {
   const chipsEl = h("div", { class: "chips", role: "toolbar", "aria-label": "Разделы" });
   const listHost = h("section", { "aria-label": "Записи" });
 
-  // Only in the mini app on a computer, and only until the screen is filled.
-  const full = hooks.fullscreen;
-  const fullBtn = full
-    ? h("button", { class: "banner glass", type: "button", hidden: full.isOn(), onclick: () => full.open() }, icon("expand"), full.label)
+  // Only in the mini app on a computer (browser-button.js).
+  const openInBrowser = async () => {
+    try {
+      await hooks.browser.open();
+    } catch (err) {
+      toast("Не удалось открыть: " + err.message, "error");
+    }
+  };
+  const fullBtn = hooks.browser
+    ? h("button", { class: "banner glass", type: "button", onclick: openInBrowser }, icon("expand"), hooks.browser.label)
     : null;
-  full?.onChange(() => { fullBtn.hidden = full.isOn(); });
 
   const header = h("header", { class: "top" },
     fullBtn,
@@ -466,5 +471,5 @@ export async function mountApp(root, vault, hooks = {}) {
     );
   }
 
-  return { closeSheet, isSheetOpen: () => Boolean(sheetEl) };
+  return { reload, closeSheet, isSheetOpen: () => Boolean(sheetEl) };
 }
