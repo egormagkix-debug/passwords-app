@@ -71,9 +71,10 @@ button { cursor: pointer; }
 }
 .glass.lit::before, .glass.lit::after { opacity: 1; }
 
-/* The header is as wide as in Client Parser; the cards stay in their own centred column */
-.app { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
-.app > section:not(.lock) { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+/* The header and the cards share one column, as wide as in Client Parser and SecretBot */
+.app { --side: max(16px, calc((100% - 720px) / 2 + 16px)); padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
+.app > section:not(.lock) { padding: 0 var(--side); }
+@media (min-width: 1024px) { .app { --side: max(40px, calc((100% - 1320px) / 2 + 40px)); } }
 .boot { color: var(--muted); padding-top: 40vh; text-align: center; }
 
 /* Top bar */
@@ -81,7 +82,6 @@ button { cursor: pointer; }
   position: sticky;
   top: 0;
   z-index: 5;
-  --side: max(16px, calc((100% - 720px) / 2 + 16px));
   padding: calc(14px + env(safe-area-inset-top, 0px) + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)) var(--side) 12px;
   /* the sections bar scrolls inside its column, the add button stands right of it */
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 8px;
@@ -125,7 +125,6 @@ button { cursor: pointer; }
 
 @media (min-width: 1024px) {
   .top {
-    --side: max(40px, calc((100% - 1320px) / 2 + 40px));
     padding-top: calc(28px + var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
     grid-template-columns: 1fr minmax(0, max-content) auto; column-gap: 12px;
   }
@@ -139,8 +138,13 @@ button { cursor: pointer; }
 /* List */
 .group-label { color: var(--muted); font-size: 14px; margin: 18px 4px 8px; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* two cards in a row, as in Client Parser, where there is room for them */
+@media (min-width: 680px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .group-label { margin-top: 28px; } }
 /* every entry is its own framed card */
 .row {
+  display: flex;
+  flex-direction: column;
+  scroll-margin: 130px 0 16px; /* clear of the sticky header */
   border-radius: var(--radius);
   border: var(--frame);
   box-shadow: var(--frame-glow);
@@ -164,37 +168,13 @@ button { cursor: pointer; }
 .row-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 60px;
-  padding: 8px 6px 8px 14px;
-}
-.row-toggle {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
   gap: 12px;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
+  min-height: 60px;
+  padding: 8px 14px;
 }
-.badge {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  color: var(--text);
-}
-.row-text { flex: 1; min-width: 0; }
-.row-title, .row-login { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-title { font-weight: 600; }
-.row-login { color: var(--muted); font-size: 14px; }
+.row-toggle { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; text-align: left; }
+.chevron { flex: none; display: grid; place-items: center; width: 24px; height: 44px; color: var(--muted); }
+.row-title { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .icon-btn {
   flex: none;
@@ -209,8 +189,14 @@ button { cursor: pointer; }
 }
 .icon-btn:active { background: var(--surface-2); color: var(--text); }
 
-.row-body { padding: 0 0 12px; }
-/* open card: straight lines, same colour as the frame, run edge to edge between title, fields and actions */
+/* on a phone a card unfolds and folds smoothly; .open is always set where cards stand two in a row */
+.fold { --fold: 0.28s cubic-bezier(0.3, 0.7, 0.2, 1); flex: 1; display: grid; grid-template: 0fr / minmax(0, 1fr); opacity: 0; visibility: hidden; transition: grid-template-rows var(--fold), opacity 0.2s ease, visibility 0s 0.28s; }
+.row.open > .fold { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition-delay: 0s; }
+.chevron svg { transition: transform 0.28s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.row.open .chevron svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .fold, .chevron svg { transition: none; } }
+.row-body { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+/* straight lines, same colour as the frame, run edge to edge between title, fields and actions */
 .field-box {
   border: solid var(--frame-color);
   border-width: 1px 0;
@@ -228,7 +214,7 @@ button { cursor: pointer; }
 .pw { display: block; font-family: var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pw.masked { letter-spacing: 0.12em; color: var(--muted); }
 
-.row-actions { display: flex; justify-content: flex-end; align-items: center; gap: 18px; padding: 6px 14px 0; }
+.row-actions { margin-top: auto; display: flex; justify-content: flex-end; align-items: center; gap: 18px; padding: 6px 14px 12px; }
 .text-btn.danger { color: var(--danger); }
 .row-confirm { color: var(--text); font-size: 15px; margin-right: auto; }
 .row-confirm-btns { display: flex; gap: 14px; }
@@ -415,10 +401,6 @@ textarea.input { height: auto; min-height: 80px; padding: 10px 12px; resize: ver
   #water { display: none; }
 }
 
-/* expand/collapse arrow on each entry */
-.chevron svg { transition: transform 0.2s ease; }
-.row.open .chevron svg { transform: rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .chevron svg { transition: none; } }
 
 /* framed service logo left of an entry title */
 .brand {

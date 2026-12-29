@@ -1,10 +1,13 @@
-// Main screen: category chips, expandable password list, add/edit sheets.
+// Main screen: category chips, password cards, add/edit sheets.
 import { filterEntries } from "./vault.js";
 import { copyText } from "./clipboard.js";
 import { enableDragReorder } from "./drag.js";
 import { detectBrand, BRAND_ICONS } from "./brands.js";
 
+const FOLD_MS = 280; // same as --fold in styles.css
+
 const ICONS = {
+  chevron: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   lock: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
   plus: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   copy: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
@@ -12,7 +15,6 @@ const ICONS = {
   eyeOff: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.1M6.6 6.6C3.7 8.5 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M3 3l18 18M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
   expand: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
   inbox: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
-  chevron: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
 };
 
 export function h(tag, props = {}, ...children) {
@@ -54,9 +56,12 @@ export async function mountApp(root, vault, hooks = {}) {
     entries: [],
     categories: [],
     category: "all",
-    openId: null,
+    openId: null, // the unfolded card on a phone
     revealed: new Set(),
   };
+  // With room for two cards in a row they are always open; on a phone they fold.
+  const wide = window.matchMedia("(min-width: 680px)");
+  let foldOpen = null; // folds the card that is open now
   let sheetEl = null;
   let toastTimer = null;
 
@@ -89,6 +94,8 @@ export async function mountApp(root, vault, hooks = {}) {
     h("button", { class: "fab", type: "button", "aria-label": "Добавить пароль", onclick: () => openEntrySheet() }, icon("plus")),
   );
   window.addEventListener("scroll", () => header.classList.toggle("scrolled", window.scrollY > 4), { passive: true });
+
+  wide.addEventListener("change", renderList);
 
   root.replaceChildren(
     header,
@@ -136,6 +143,7 @@ export async function mountApp(root, vault, hooks = {}) {
         onclick: () => {
           state.category = id;
           state.openId = null;
+          state.revealed.clear();
           renderChips();
           renderList();
         },
@@ -186,6 +194,7 @@ export async function mountApp(root, vault, hooks = {}) {
     h("div", { class: "empty" }, h("div", { class: "ring glass", "aria-hidden": "true" }, icon("inbox")), h("strong", {}, title), text);
 
   function renderList() {
+    foldOpen = null;
     const items = filterEntries(state.entries, { category: state.category });
     if (!state.entries.length) {
       listHost.replaceChildren(
@@ -221,30 +230,48 @@ export async function mountApp(root, vault, hooks = {}) {
   }
 
   function row(e) {
-    const open = state.openId === e.id;
-    const revealed = state.revealed.has(e.id);
-    const toggle = () => {
-      state.openId = open ? null : e.id;
-      if (open) state.revealed.delete(e.id);
-      renderList();
-    };
-    const head = h("div", { class: "row-head" },
-      h("button", { class: "row-toggle", type: "button", "aria-expanded": String(open), onclick: toggle },
-        brandIcon(e),
-        h("span", { class: "row-text" },
-          h("span", { class: "row-title" }, e.title),
-        ),
-      ),
-      h("button", { class: "icon-btn chevron", type: "button", "aria-label": open ? `Свернуть: ${e.title}` : `Развернуть: ${e.title}`, "aria-expanded": String(open), onclick: toggle }, icon("chevron")),
-    );
-    if (!open) return h("li", { class: "row glass", "data-id": e.id }, head);
+    const inner = h("div", { class: "row-body" });
+    const fill = () => inner.replaceChildren(fields(e, fill), rowActions(e));
+    fill();
+    const fold = h("div", { class: "fold" }, inner);
+    const el = h("li", { class: "row glass", "data-id": e.id });
+    const title = h("h3", { class: "row-title" }, e.title);
 
-    const body = h("div", { class: "row-body" },
-      h("div", { class: "field-box" },
+    if (wide.matches) {
+      el.classList.add("open");
+      el.append(h("div", { class: "row-head" }, brandIcon(e), title), fold);
+      return el;
+    }
+
+    const btn = h("button", { class: "row-toggle", type: "button" }, brandIcon(e), title, h("span", { class: "chevron", "aria-hidden": "true" }, icon("chevron")));
+    const setOpen = (open) => {
+      state.openId = open ? e.id : null;
+      foldOpen = open ? () => setOpen(false) : null;
+      el.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", String(open));
+      if (open) return;
+      // once folded, the password is hidden again and «Удалить запись?» is gone
+      state.revealed.delete(e.id);
+      setTimeout(() => state.openId !== e.id && fill(), FOLD_MS);
+    };
+    btn.addEventListener("click", () => {
+      const open = state.openId === e.id;
+      if (!open) foldOpen?.();
+      setOpen(!open);
+    });
+    if (state.openId === e.id) setOpen(true);
+    else btn.setAttribute("aria-expanded", "false");
+    el.append(h("div", { class: "row-head" }, btn), fold);
+    return el;
+  }
+
+  function fields(e, refresh) {
+    const revealed = state.revealed.has(e.id);
+    return h("div", { class: "field-box" },
       e.login
         ? h("div", { class: "field" },
             h("div", { class: "field-main" }, h("span", { class: "field-label" }, "Почта"), h("span", { class: "field-value" }, e.login)),
-            h("button", { class: "icon-btn", type: "button", "aria-label": "Скопировать почту", onclick: () => copy(e.login, "Почта скопирована") }, icon("copy")),
+            h("button", { class: "icon-btn", type: "button", "aria-label": `Скопировать почту: ${e.title}`, onclick: () => copy(e.login, "Почта скопирована") }, icon("copy")),
           )
         : null,
       h("div", { class: "field" },
@@ -257,25 +284,22 @@ export async function mountApp(root, vault, hooks = {}) {
         h("button", {
           class: "icon-btn",
           type: "button",
-          "aria-label": revealed ? "Скрыть пароль" : "Показать пароль",
+          "aria-label": `${revealed ? "Скрыть" : "Показать"} пароль: ${e.title}`,
           "aria-pressed": String(revealed),
           onclick: () => {
             revealed ? state.revealed.delete(e.id) : state.revealed.add(e.id);
-            renderList();
+            refresh();
           },
         }, icon(revealed ? "eyeOff" : "eye")),
-        h("button", { class: "icon-btn", type: "button", "aria-label": "Скопировать пароль", onclick: () => copy(e.password, "Пароль скопирован") }, icon("copy")),
+        h("button", { class: "icon-btn", type: "button", "aria-label": `Скопировать пароль: ${e.title}`, onclick: () => copy(e.password, "Пароль скопирован") }, icon("copy")),
       ),
       e.note
         ? h("div", { class: "field" }, h("div", { class: "field-main" }, h("span", { class: "field-label" }, "Заметка"), h("span", { class: "field-note" }, e.note)))
         : null,
-      ),
-      rowActions(e),
     );
-    return h("li", { class: "row glass open", "data-id": e.id }, head, body);
   }
 
-  // Bottom of an open card: «Изменить» on the left, «Удалить» (with confirm) on the right.
+  // Bottom of a card: «Изменить» on the left, «Удалить» (with confirm) on the right.
   function rowActions(e) {
     const bar = h("div", { class: "row-actions" });
     const normal = () => bar.replaceChildren(
@@ -292,7 +316,6 @@ export async function mountApp(root, vault, hooks = {}) {
           onclick: async () => {
             try {
               await vault.deleteEntry(e.id);
-              state.openId = null;
               await reload();
               toast("Запись удалена");
             } catch (err) {
@@ -367,7 +390,6 @@ export async function mountApp(root, vault, hooks = {}) {
             onclick: async () => {
               try {
                 await vault.deleteEntry(entry.id);
-                state.openId = null;
                 closeSheet();
                 await reload();
                 toast("Запись удалена");
@@ -400,6 +422,7 @@ export async function mountApp(root, vault, hooks = {}) {
           state.openId = saved.id;
           closeSheet();
           await reload();
+          listHost.querySelector(`[data-id="${CSS.escape(saved.id)}"]`)?.scrollIntoView({ block: "nearest" });
           toast(editing ? "Изменения сохранены" : "Пароль добавлен");
         } catch (err) {
           error.textContent = err.message;
