@@ -4,6 +4,7 @@ import { copyText } from "./clipboard.js";
 import { enableDragReorder } from "./drag.js";
 import { detectBrand, BRAND_ICONS } from "./brands.js";
 
+const SWIPE_MS = 60; // a finger that has not moved by then is a tap
 const FOLD_MS = 280; // same as --fold in styles.css
 
 const ICONS = {
@@ -68,6 +69,10 @@ export async function mountApp(root, vault, hooks = {}) {
   // ---------- skeleton ----------
   const countEl = h("span", { class: "count" });
   const chipsEl = h("div", { class: "chips", role: "toolbar", "aria-label": "Разделы" });
+  const sliderEl = h("span", { class: "chip-slider", "aria-hidden": "true" });
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  new ResizeObserver(() => markSection(false)).observe(chipsEl);
+  document.fonts?.ready.then(() => markSection(false));
   // A mouse has no swipe: the wheel turns the bar sideways.
   chipsEl.addEventListener("wheel", (ev) => {
     if (chipsEl.scrollWidth <= chipsEl.clientWidth || Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
@@ -135,19 +140,11 @@ export async function mountApp(root, vault, hooks = {}) {
   }
 
   function renderChips() {
-    const chip = (id, label, n = 0) =>
-      h("button", {
-        class: "chip",
-        type: "button",
-        "aria-pressed": String(state.category === id),
-        onclick: () => {
-          state.category = id;
-          state.openId = null;
-          state.revealed.clear();
-          renderChips();
-          renderList();
-        },
-      }, label, n ? h("b", {}, n) : null);
+    const chip = (id, label, n = 0) => {
+      const el = h("button", { class: "chip", type: "button", "data-id": id }, label, n ? h("b", {}, n) : null);
+      onPress(el, () => openSection(id));
+      return el;
+    };
     const scrolled = chipsEl.scrollLeft;
     const chips = [
       chip("all", "Все"),
@@ -155,19 +152,78 @@ export async function mountApp(root, vault, hooks = {}) {
     ];
     // On a phone the first four fill the bar exactly; the rest are a swipe away.
     chipsEl.replaceChildren(
+      sliderEl,
       h("div", { class: "chips-first" }, ...chips.slice(0, 4)),
       ...chips.slice(4),
       h("button", { class: "chip add", type: "button", "aria-label": "Разделы", title: "Разделы", onclick: openCategoriesSheet }, icon("plus")),
     );
     chipsEl.scrollLeft = scrolled;
-    // On a phone the bar scrolls: bring the chosen section fully into view.
-    const active = chipsEl.querySelector('[aria-pressed="true"]');
-    if (active && active.offsetWidth) {
-      const bar = chipsEl.getBoundingClientRect();
-      const box = active.getBoundingClientRect();
-      if (box.left < bar.left + 2) chipsEl.scrollLeft = active.closest(".chips-first") ? 0 : chipsEl.scrollLeft + box.left - bar.left - 4;
-      else if (box.right > bar.right - 2) chipsEl.scrollLeft += box.right - bar.right + 4;
+    markSection(false);
+  }
+
+  // A section opens as soon as it is touched, not when it is released. Where the
+  // bar itself scrolls, a finger gets a moment to turn out to be a swipe.
+  function onPress(el, act) {
+    let timer = 0;
+    let from = null;
+    const cancel = () => {
+      clearTimeout(timer);
+      from = null;
+    };
+    const go = () => {
+      cancel();
+      act();
+    };
+    el.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      if (ev.pointerType === "mouse" || chipsEl.scrollWidth <= chipsEl.clientWidth + 1) return go();
+      from = ev;
+      timer = setTimeout(go, SWIPE_MS);
+    });
+    el.addEventListener("pointermove", (ev) => from && Math.hypot(ev.clientX - from.clientX, ev.clientY - from.clientY) > 6 && cancel());
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("click", go); // a quick tap, the keyboard or a screen reader; harmless the second time
+  }
+
+  function openSection(id) {
+    if (state.category === id) return;
+    const order = ["all", ...state.categories.map((c) => c.id)];
+    const side = Math.sign(order.indexOf(id) - order.indexOf(state.category));
+    state.category = id;
+    state.openId = null;
+    state.revealed.clear();
+    markSection(true);
+    renderList();
+    window.scrollTo(0, 0);
+    // the whole list comes in at once, from the side of the chosen section
+    for (const el of listHost.children) appear(el, `${side * 28}px, 0`);
+    hooks.select?.();
+  }
+
+  function appear(el, from, delay = 0) {
+    if (calm.matches) return;
+    el.animate([{ opacity: 0, transform: `translate(${from})` }, { opacity: 1, transform: "none" }], { duration: 320, delay, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "backwards" });
+  }
+
+  // Marks the chosen section: one highlight for the whole bar glides to it.
+  function markSection(glide) {
+    let active = null;
+    for (const el of chipsEl.querySelectorAll(".chip[data-id]")) {
+      const on = el.dataset.id === state.category;
+      el.setAttribute("aria-pressed", String(on));
+      if (on) active = el;
     }
+    if (!active?.offsetWidth) return;
+    sliderEl.classList.toggle("go", glide);
+    sliderEl.style.width = `${active.offsetWidth}px`;
+    sliderEl.style.transform = `translateX(${active.offsetLeft}px)`;
+    // On a phone the bar scrolls: bring the chosen section fully into view.
+    const left = active.offsetLeft - chipsEl.scrollLeft;
+    const over = left + active.offsetWidth - chipsEl.clientWidth;
+    let to = null;
+    if (left < 2) to = active.closest(".chips-first") ? 0 : chipsEl.scrollLeft + left - 4;
+    else if (over > -2) to = chipsEl.scrollLeft + over + 4;
+    if (to !== null) chipsEl.scrollTo({ left: to, behavior: glide && !calm.matches ? "smooth" : "auto" });
   }
 
   // Pull a card with the mouse, or hold and pull it with a finger, to change the order inside its section.
@@ -198,14 +254,12 @@ export async function mountApp(root, vault, hooks = {}) {
   function renderList() {
     foldOpen = null;
     const items = filterEntries(state.entries, { category: state.category });
-    if (!state.entries.length) {
-      listHost.replaceChildren(
-        emptyState("Здесь пока пусто", "Нажмите +, чтобы добавить первый пароль"),
-      );
-      return;
-    }
+    const section = state.categories.find((c) => c.id === state.category);
+    const heading = section ? [groupLabel(section.label, items.length)] : [];
     if (!items.length) {
-      listHost.replaceChildren(emptyState("В этом разделе пусто", "Нажмите +, чтобы добавить пароль"));
+      listHost.replaceChildren(...heading, state.entries.length
+        ? emptyState("В этом разделе пусто", "Нажмите +, чтобы добавить пароль")
+        : emptyState("Здесь пока пусто", "Нажмите +, чтобы добавить первый пароль"));
       return;
     }
     if (state.category === "all") {
@@ -218,7 +272,7 @@ export async function mountApp(root, vault, hooks = {}) {
         ...(orphans.length ? [groupLabel("Без раздела", orphans.length), h("ul", { class: "list" }, orphans.map(row))] : []),
       );
     } else {
-      listHost.replaceChildren(sortable(h("ul", { class: "list", style: "margin-top:14px" }, items.map(row))));
+      listHost.replaceChildren(...heading, sortable(h("ul", { class: "list" }, items.map(row))));
     }
   }
 
@@ -504,6 +558,8 @@ export async function mountApp(root, vault, hooks = {}) {
   // ---------- boot ----------
   try {
     await reload();
+    // the first cards come up one after another
+    [...listHost.querySelectorAll(".group-label, .row, .empty")].forEach((el, i) => appear(el, "0, 10px", Math.min(i, 8) * 20));
   } catch (err) {
     listHost.replaceChildren(
       h("div", { class: "empty" },

@@ -39,6 +39,9 @@ const hooks = {
   tap() {
     if (at("6.1")) tg.HapticFeedback.impactOccurred("light");
   },
+  select() {
+    if (at("6.1")) tg.HapticFeedback.selectionChanged?.();
+  },
   impact() {
     if (at("6.1")) tg.HapticFeedback.impactOccurred("medium");
   },
