@@ -193,6 +193,8 @@ export async function mountApp(root, vault, hooks = {}) {
   const emptyState = (title, text) =>
     h("div", { class: "empty" }, h("div", { class: "ring glass", "aria-hidden": "true" }, icon("inbox")), h("strong", {}, title), text);
 
+  const groupLabel = (label, n) => h("h2", { class: "group-label" }, h("span", {}, `${label} · ${n}`));
+
   function renderList() {
     foldOpen = null;
     const items = filterEntries(state.entries, { category: state.category });
@@ -212,8 +214,8 @@ export async function mountApp(root, vault, hooks = {}) {
         .filter(([, list]) => list.length);
       const orphans = items.filter((e) => !state.categories.some((c) => c.id === e.category));
       listHost.replaceChildren(
-        ...groups.flatMap(([c, list]) => [h("h2", { class: "group-label" }, c.label), sortable(h("ul", { class: "list" }, list.map(row)))]),
-        ...(orphans.length ? [h("h2", { class: "group-label" }, "Без раздела"), h("ul", { class: "list" }, orphans.map(row))] : []),
+        ...groups.flatMap(([c, list]) => [groupLabel(c.label, list.length), sortable(h("ul", { class: "list" }, list.map(row)))]),
+        ...(orphans.length ? [groupLabel("Без раздела", orphans.length), h("ul", { class: "list" }, orphans.map(row))] : []),
       );
     } else {
       listHost.replaceChildren(sortable(h("ul", { class: "list", style: "margin-top:14px" }, items.map(row))));
