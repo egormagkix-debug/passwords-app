@@ -1,8 +1,6 @@
 // Light that follows the pointer: the rim of the glass panel under it, and a
 // soft glow on the striped backdrop when it is between panels (mouse only).
 const RADIUS = 240;
-// The parts of a card between its inner lines: only the one under the pointer is lit inside.
-const ZONES = ".row-head, .field, .row-actions";
 
 export function startLight(doc = document) {
   let lit = null;
@@ -14,14 +12,6 @@ export function startLight(doc = document) {
     const r = el.getBoundingClientRect();
     el.style.setProperty("--mx", `${ev.clientX - r.left}px`);
     el.style.setProperty("--my", `${ev.clientY - r.top}px`);
-    const zone = ev.target.closest(ZONES); // null right on a line: the last part stays lit
-    if (zone && el.contains(zone)) {
-      const z = zone.getBoundingClientRect();
-      const inner = r.top + el.clientTop;
-      // whole pixels, so that not even a part of a line is lit
-      el.style.setProperty("--zone-top", `${Math.round(z.top) + zone.clientTop - inner}px`);
-      el.style.setProperty("--zone-bottom", `${inner + el.clientHeight - Math.round(z.bottom)}px`);
-    }
     el.classList.add("lit");
   };
   const off = () => {

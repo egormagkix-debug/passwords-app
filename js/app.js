@@ -18,6 +18,7 @@ const at = (v) => Boolean(tg?.isVersionAtLeast?.(v));
 const isDev = location.hostname === "localhost";
 const api = createApi({ url: isDev ? "/__sync" : SYNC_URL });
 const root = document.getElementById("app");
+history.scrollRestoration = "manual"; // a reload starts from the top; restoring would catch the cards mid-animation
 
 if (tg) {
   tg.ready();
