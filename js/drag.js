@@ -5,7 +5,7 @@ const HOLD_MS = 280;
 const TOUCH_TOLERANCE = 8; // px the finger may wobble during the hold
 const MOUSE_START = 5; // px the mouse has to travel, so that a click stays a click
 const EDGE = 90; // near the top or bottom of the screen the page scrolls along
-const MOVE = { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+const MOVE = { duration: 480, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }; // unhurried, soft at both ends
 
 export function enableDragReorder(list, { item = ".row", allow = ".row-toggle", onStart, onDrop }) {
   let timer = 0;
@@ -22,7 +22,8 @@ export function enableDragReorder(list, { item = ".row", allow = ".row-toggle", 
     const button = target.closest("button, a, input");
     if (button && !button.matches(allow)) return;
     pending = { el, x, y, mouse };
-    if (!mouse) timer = setTimeout(begin, HOLD_MS);
+    if (mouse) document.documentElement.classList.add("carrying");
+    else timer = setTimeout(begin, HOLD_MS);
   }
 
   function shift(x, y, ev) {
@@ -126,14 +127,15 @@ export function enableDragReorder(list, { item = ".row", allow = ".row-toggle", 
     window.removeEventListener("mousemove", onMouseMove);
     window.removeEventListener("mouseup", finish);
     pending = null;
+    document.documentElement.classList.remove("carrying");
     if (!drag) return;
     const { el, ids } = drag;
     drag = null;
     const from = el.style.transform;
     el.style.transform = "";
     el.classList.remove("dragging");
-    document.documentElement.classList.remove("carrying");
-    if (from && !calm()) el.animate([{ transform: from }, { transform: "none" }], MOVE);
+    // settles into its place above the other cards
+    if (from && !calm()) el.animate([{ transform: from, zIndex: 4 }, { transform: "none", zIndex: 4 }], { ...MOVE, duration: 320, id: "glide" });
     // the click that follows the release must not press anything on the card
     window.addEventListener("click", stop, true);
     setTimeout(() => window.removeEventListener("click", stop, true), 60);

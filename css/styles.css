@@ -158,7 +158,8 @@ button { cursor: pointer; }
 }
 @media (hover: hover) { .row { transition: border-color 0.25s ease; } .row:hover { border-color: rgba(255, 255, 255, 0.3); } }
 /* drag to reorder: pull with the mouse, hold and pull with a finger (js/drag.js) */
-@media (hover: hover) { .row:not(:only-child) { cursor: grab; } }
+.row { cursor: default; }
+/* the hand appears only while a card is held */
 .carrying, .carrying * { cursor: grabbing !important; }
 .row.dragging {
   z-index: 5;
