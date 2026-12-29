@@ -68,7 +68,7 @@ export async function mountApp(root, vault, hooks = {}) {
   // Only in the mini app on a computer, and only until the screen is filled.
   const full = hooks.fullscreen;
   const fullBtn = full
-    ? h("button", { class: "banner glass", type: "button", hidden: full.isOn(), onclick: () => full.open() }, icon("expand"), "Открыть на весь экран")
+    ? h("button", { class: "banner glass", type: "button", hidden: full.isOn(), onclick: () => full.open() }, icon("expand"), full.label)
     : null;
   full?.onChange(() => { fullBtn.hidden = full.isOn(); });
 

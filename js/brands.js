@@ -8,16 +8,23 @@ const RULES = [
   ["roblox", /roblox|роблокс/],
   ["threads", /threads|тредс|тредз/],
   ["telegram", /telegram|телеграм|телега/],
-  ["playtogo", /play\s*-?to\s*-?go|плей\s*-?ту\s*-?го/],
   // whole word only, so names like «Максим» do not get the Max logo
   ["max", /(^|[^a-zа-яё])(max|макс)([^a-zа-яё]|$)/],
   ["gmail", /gmail|джимейл|гмейл/],
 ];
 
+// «Play To Go» gets written in many ways («Play 2 Go», «Плэй ту гоу», «play_to_go»,
+// Russian letters inside the English name), so it is compared by sound, letters only.
+const SOUNDS = { а: "a", е: "e", э: "e", и: "y", й: "y", л: "l", о: "o", п: "p", р: "p", с: "s", т: "t", у: "u", г: "g", i: "y" };
+const PLAY_TO_GO = /pl[ae]y?(to|tu|too|two|2)go/;
+const soundsLikePlayToGo = (t) =>
+  PLAY_TO_GO.test([...t.normalize("NFC")].map((c) => SOUNDS[c] ?? c).join("").replace(/[^\p{L}\p{N}]/gu, ""));
+
 export function detectBrand(entry) {
   for (const text of [entry.title, entry.login]) {
     const t = String(text ?? "").toLowerCase();
     if (!t) continue;
+    if (soundsLikePlayToGo(t)) return "playtogo";
     for (const [id, re] of RULES) if (re.test(t)) return id;
   }
   return null;
