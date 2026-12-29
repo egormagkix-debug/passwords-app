@@ -63,6 +63,12 @@ export async function mountApp(root, vault, hooks = {}) {
   // ---------- skeleton ----------
   const countEl = h("span", { class: "count" });
   const chipsEl = h("div", { class: "chips", role: "toolbar", "aria-label": "Разделы" });
+  // A mouse has no swipe: the wheel turns the bar sideways.
+  chipsEl.addEventListener("wheel", (ev) => {
+    if (chipsEl.scrollWidth <= chipsEl.clientWidth || Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
+    ev.preventDefault();
+    chipsEl.scrollLeft += ev.deltaY;
+  }, { passive: false });
   const listHost = h("section", { "aria-label": "Записи" });
 
   // Only in the mini app on a computer (browser-button.js).
@@ -78,7 +84,7 @@ export async function mountApp(root, vault, hooks = {}) {
     : null;
 
   const header = h("header", { class: "top" },
-    h("div", { class: "title-row" }, h("h1", { class: "title" }, "Пароли", countEl), fullBtn),
+    h("div", { class: "title-row" }, h("h1", { class: "title", lang: "en" }, "Passwords", countEl), fullBtn),
     h("div", { class: "tabs glass" }, chipsEl),
     h("button", { class: "fab", type: "button", "aria-label": "Добавить пароль", onclick: () => openEntrySheet() }, icon("plus")),
   );
@@ -135,9 +141,14 @@ export async function mountApp(root, vault, hooks = {}) {
         },
       }, label, n ? h("b", {}, n) : null);
     const scrolled = chipsEl.scrollLeft;
-    chipsEl.replaceChildren(
+    const chips = [
       chip("all", "Все"),
       ...state.categories.map((c) => chip(c.id, c.label, state.entries.filter((e) => e.category === c.id).length)),
+    ];
+    // On a phone the first four fill the bar exactly; the rest are a swipe away.
+    chipsEl.replaceChildren(
+      h("div", { class: "chips-first" }, ...chips.slice(0, 4)),
+      ...chips.slice(4),
       h("button", { class: "chip add", type: "button", "aria-label": "Разделы", title: "Разделы", onclick: openCategoriesSheet }, icon("plus")),
     );
     chipsEl.scrollLeft = scrolled;
@@ -146,9 +157,8 @@ export async function mountApp(root, vault, hooks = {}) {
     if (active && active.offsetWidth) {
       const bar = chipsEl.getBoundingClientRect();
       const box = active.getBoundingClientRect();
-      const edge = 32; // leaves a bit of the neighbour visible
-      if (box.right > bar.right - 4) chipsEl.scrollLeft += box.right - bar.right + edge;
-      else if (box.left < bar.left + 4) chipsEl.scrollLeft -= bar.left - box.left + edge;
+      if (box.left < bar.left + 2) chipsEl.scrollLeft = active.closest(".chips-first") ? 0 : chipsEl.scrollLeft + box.left - bar.left - 4;
+      else if (box.right > bar.right - 2) chipsEl.scrollLeft += box.right - bar.right + 4;
     }
   }
 
